@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controle financeiro</title>
+<meta name="description" content="Controle financeiro pessoal. Os dados ficam em um repositório privado do GitHub.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topo">
+  <h1>Controle financeiro</h1>
+  <button id="btn-desconectar" class="btn btn-ghost" type="button" hidden>Desconectar</button>
+</header>
+
+<main>
+  <!-- Tela de conexão -->
+  <section id="tela-conexao" class="cartao" hidden>
+    <h2>Conectar ao GitHub</h2>
+    <p>Seus lançamentos ficam no repositório <strong>privado</strong>
+       <code>murilos22ultra-sudo/controle-financeiro-dados</code>.
+       Para este app ler e salvar os dados, você precisa de um token de acesso
+       restrito só a esse repositório. O token fica guardado apenas neste
+       navegador (localStorage) e só é enviado para <code>api.github.com</code>.</p>
+
+    <h3>Como gerar o token (uma vez)</h3>
+    <ol>
+      <li>Abra <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a>
+          (ou: GitHub <strong>Settings</strong> &gt; <strong>Developer settings</strong> &gt;
+          <strong>Personal access tokens</strong> &gt; <strong>Fine-grained tokens</strong> &gt; <strong>Generate new token</strong>).</li>
+      <li>Dê um nome, por exemplo <em>controle-financeiro</em>, e escolha a validade que preferir.</li>
+      <li>Em <strong>Repository access</strong>, marque <strong>Only select repositories</strong>
+          e selecione somente <strong>controle-financeiro-dados</strong>.</li>
+      <li>Em <strong>Permissions</strong> &gt; <strong>Repository permissions</strong>, defina
+          <strong>Contents</strong> como <strong>Read and write</strong>. Não precisa de nenhuma outra permissão.</li>
+      <li>Clique em <strong>Generate token</strong>, copie o token e cole abaixo.</li>
+    </ol>
+
+    <form id="form-conexao">
+      <label for="campo-token">Token do GitHub</label>
+      <input id="campo-token" type="password" autocomplete="off" spellcheck="false"
+             placeholder="github_pat_..." required>
+      <button class="btn btn-primario" type="submit">Conectar</button>
+    </form>
+    <p id="erro-conexao" class="mensagem-erro" role="alert" hidden></p>
+  </section>
+
+  <!-- App -->
+  <section id="tela-app" hidden>
+    <nav class="navegacao-mes" aria-label="Navegação por mês">
+      <button id="btn-mes-anterior" class="btn" type="button" aria-label="Mês anterior">&#8592;</button>
+      <div class="mes-atual">
+        <label class="sr-only" for="campo-mes">Mês</label>
+        <input id="campo-mes" type="month">
+        <button id="btn-mes-hoje" class="btn btn-ghost" type="button">Hoje</button>
+      </div>
+      <button id="btn-mes-seguinte" class="btn" type="button" aria-label="Mês seguinte">&#8594;</button>
+    </nav>
+
+    <div class="cards">
+      <article class="card card-saldo">
+        <h2>Saldo atual</h2>
+        <p id="valor-saldo" class="valor-destaque">R$ 0,00</p>
+        <p class="card-nota">Receitas do mês menos despesas à vista. O cartão não entra aqui.</p>
+      </article>
+      <article class="card">
+        <h2>Receitas do mês</h2>
+        <p id="valor-receitas" class="valor receita">R$ 0,00</p>
+      </article>
+      <article class="card">
+        <h2>Despesas à vista</h2>
+        <p id="valor-avista" class="valor despesa">R$ 0,00</p>
+        <p class="card-nota">Pix, dinheiro e débito em conta</p>
+      </article>
+      <article class="card">
+        <h2>Despesas no cartão</h2>
+        <p id="valor-cartao" class="valor despesa">R$ 0,00</p>
+        <p class="card-nota">Cartão de crédito, fora do saldo</p>
+      </article>
+    </div>
+
+    <section class="cartao" aria-labelledby="titulo-orcamento">
+      <div class="linha-titulo">
+        <h2 id="titulo-orcamento">Orçamento do mês</h2>
+        <div>
+          <button id="btn-definir-orcamento" class="btn" type="button">Definir</button>
+          <button id="btn-remover-orcamento" class="btn btn-ghost" type="button" hidden>Remover</button>
+        </div>
+      </div>
+      <p id="texto-orcamento" class="texto-suave">Nenhum orçamento definido para este mês.</p>
+      <div id="barra-orcamento" class="barra" hidden>
+        <div id="barra-orcamento-preenchimento" class="barra-preenchimento"></div>
+      </div>
+    </section>
+
+    <section class="cartao" aria-labelledby="titulo-lancamentos">
+      <div class="linha-titulo">
+        <h2 id="titulo-lancamentos">Lançamentos</h2>
+        <button id="btn-novo" class="btn btn-primario" type="button">+ Novo lançamento</button>
+      </div>
+
+      <div class="filtros">
+        <div>
+          <label for="filtro-busca">Buscar</label>
+          <input id="filtro-busca" type="search" placeholder="Descrição, categoria, notas...">
+        </div>
+        <div>
+          <label for="filtro-kind">Tipo</label>
+          <select id="filtro-kind">
+            <option value="">Receitas e despesas</option>
+            <option value="income">Receitas</option>
+            <option value="expense">Despesas</option>
+          </select>
+        </div>
+        <div>
+          <label for="filtro-categoria">Categoria</label>
+          <select id="filtro-categoria"><option value="">Todas</option></select>
+        </div>
+        <div>
+          <label for="filtro-pagamento">Forma de pagamento</label>
+          <select id="filtro-pagamento"><option value="">Todas</option></select>
+        </div>
+      </div>
+
+      <p id="lista-vazia" class="texto-suave" hidden>Nenhum lançamento neste mês com esses filtros.</p>
+      <ul id="lista-lancamentos" class="lista"></ul>
+    </section>
+  </section>
+
+  <p id="status" class="status" role="status" aria-live="polite" hidden></p>
+</main>
+
+<!-- Formulário de lançamento -->
+<div id="modal" class="modal" hidden>
+  <div class="modal-caixa" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
+    <h2 id="modal-titulo">Novo lançamento</h2>
+    <form id="form-lancamento">
+      <label for="campo-kind">Tipo</label>
+      <select id="campo-kind">
+        <option value="expense">Despesa</option>
+        <option value="income">Receita</option>
+      </select>
+
+      <label for="campo-descricao">Descrição</label>
+      <input id="campo-descricao" type="text" required maxlength="200">
+
+      <label for="campo-valor">Valor (R$)</label>
+      <input id="campo-valor" type="text" inputmode="decimal" placeholder="Ex.: 123,45" required>
+
+      <label for="campo-categoria">Categoria</label>
+      <input id="campo-categoria" type="text" list="lista-categorias" maxlength="60">
+      <datalist id="lista-categorias"></datalist>
+
+      <label for="campo-pagamento">Forma de pagamento</label>
+      <select id="campo-pagamento">
+        <option>Pix</option>
+        <option>Dinheiro</option>
+        <option>Débito em conta</option>
+        <option>Cartão de crédito</option>
+        <option value="__outro__">Outro...</option>
+      </select>
+      <input id="campo-pagamento-outro" type="text" placeholder="Outra forma de pagamento" maxlength="60" hidden>
+
+      <label for="campo-data">Data</label>
+      <input id="campo-data" type="date" required>
+
+      <fieldset id="grupo-parcelas" hidden>
+        <legend>Parcelamento (opcional)</legend>
+        <div class="parcelas">
+          <div>
+            <label for="campo-parcela-atual">Parcela atual</label>
+            <input id="campo-parcela-atual" type="number" min="1" step="1" placeholder="Ex.: 3">
+          </div>
+          <div>
+            <label for="campo-parcela-total">Total de parcelas</label>
+            <input id="campo-parcela-total" type="number" min="1" step="1" placeholder="Ex.: 5">
+          </div>
+        </div>
+      </fieldset>
+
+      <label for="campo-notas">Notas (opcional)</label>
+      <textarea id="campo-notas" rows="2" maxlength="500"></textarea>
+
+      <p id="erro-formulario" class="mensagem-erro" role="alert" hidden></p>
+
+      <div class="modal-acoes">
+        <button id="btn-cancelar" class="btn" type="button">Cancelar</button>
+        <button id="btn-salvar" class="btn btn-primario" type="submit">Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
