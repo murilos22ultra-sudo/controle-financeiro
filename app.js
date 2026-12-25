@@ -845,5 +845,11 @@ if (typeof document !== "undefined") {
     }
   }
 
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(function () {
+      /* sem service worker o app continua funcionando no navegador */
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", iniciar);
 }
